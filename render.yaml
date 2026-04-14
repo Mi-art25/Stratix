@@ -1,0 +1,36 @@
+# render.yaml — Render.com deployment (alternative to Railway)
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: stratrix-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: ENVIRONMENT
+        value: production
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false   # set in Render dashboard
+      - key: SENTRY_DSN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+
+  - type: web
+    name: stratrix-frontend
+    runtime: node
+    buildCommand: cd frontend && npm ci && npm run build
+    startCommand: node frontend/.next/standalone/server.js
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          name: stratrix-api
+          type: web
+          property: host

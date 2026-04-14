@@ -1,0 +1,79 @@
+# grafana/alerts.yaml
+# Grafana Alerting — provision via Grafana Cloud API or paste in UI
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: stratrix-alerts
+    folder: Stratrix
+    interval: 1m
+    rules:
+      - uid: stratrix-high-error-rate
+        title: High Error Rate
+        condition: C
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Error rate above 5% for 2 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: >
+                sum(rate(stratrix_http_requests_total{status_code=~"5.."}[5m]))
+                / sum(rate(stratrix_http_requests_total[5m])) * 100
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+                  query: { params: [A] }
+
+      - uid: stratrix-high-latency
+        title: P95 Latency > 2s
+        condition: C
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 latency exceeded 2 seconds for 5 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: >
+                histogram_quantile(0.95,
+                  sum(rate(stratrix_http_request_duration_seconds_bucket[5m])) by (le)
+                )
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+                  query: { params: [A] }
+
+      - uid: stratrix-ml-inference-slow
+        title: ML Inference > 5s P95
+        condition: C
+        for: 3m
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: >
+                histogram_quantile(0.95,
+                  sum(rate(stratrix_ml_inference_seconds_bucket[5m])) by (le, model_name)
+                )
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+                  query: { params: [A] }
